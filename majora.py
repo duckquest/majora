@@ -262,7 +262,7 @@ def handle_argparse():
         type=validate_plausible_key_id_string,
         required="--physmem_dump_path" in sys.argv)
         
-    optional_args.add_argument("--verbose","-v",
+    optional_args.add_argument("--verbose", "-v",
         help="Enable verbose message output",
         action="store_true",
         default=False)
@@ -298,13 +298,13 @@ def print_verbose(args: argparse.Namespace, message: str):
 # Find the first instance of `bytestring` in the file referenced
 # by `filename`, beginning at offset `start`, returning said index
 # (when found) or `-1` (when not found)
-def find_in_large_file(filename: str, bytestring: int, start: int = 0):
+def find_in_large_file(filename: str, bytestring: bytes, start: int = 0):
     # Open the (presumably large) file and perform a "sliding window" search
     with open(filename, 'rb') as f:
-        
         filesize = os.path.getsize(filename)
         print("Searching file '{}' of size '{}' for byte string '{}'".format(
             filename, filesize, bytestring))
+
         # Allow searches from an offset
         if start > 0:
             f.seek(start)
@@ -374,7 +374,7 @@ def extract_kek(args: argparse.Namespace):
     # Otherwise, we must attempt to extract the kek, but
     # first validate required arguments are present for this
     # extraction
-    elif ((None == args.key_id_string) or (None == args.physmem_dump_path)):
+    elif ((None is args.key_id_string) or (None is args.physmem_dump_path)):
         raise Exception(
             "Cannot extract the required KEK without the required "
             "`--key_id_string` and `--physmem_dump_path` arguments. ")
@@ -419,7 +419,7 @@ def extract_kek(args: argparse.Namespace):
         
     print("Obtained a KEK of '{}' ('{}' bytes)".format(
         binascii.hexlify(kek).decode(),
-        KEK_SIZE_BYTES)
+        KEK_SIZE_BYTES))
         
     return kek    
     
@@ -971,8 +971,8 @@ def extract_dek(args: argparse.Namespace):
 def run_majora_encryption(args: argparse.Namespace, dek: bytes):
     retval = 0
     
-    # Prepare a default outfile path
-    outfile_path = "encrypted_{date:%Y_%m_%d_%H:%M:%S}.vmdk".format(
+    # Prepare a default outfile path:
+    outfile_path = "encrypted_{date:%Y-%m-%dT%H%M%S}.vmdk".format(
         date=datetime.datetime.now())
     
     # Get the supplied outfile path, if one exists
@@ -990,7 +990,7 @@ def run_majora_decryption(args: argparse.Namespace, dek: bytes):
     retval = 0
     
     # Prepare a default outfile path
-    outfile_path = "decrypted_{date:%Y_%m_%d_%H:%M:%S}.vmdk".format(
+    outfile_path = "decrypted_{date:%Y-%m-%dT%H%M%S}.vmdk".format(
         date=datetime.datetime.now())
     
     # Get the supplied outfile path, if one exists
@@ -1079,7 +1079,7 @@ if __name__ == "__main__":
 #
 ####################
 #
-# tldr;
+# Obtaining the KEK
 #
 ####################
 # Assuming host system access, one can obtain the KEK via the below
@@ -1121,7 +1121,6 @@ if __name__ == "__main__":
 #    
 #    Indicating the key is indeed cached (in the ESXI host's memory)
 # 
-#
 # 3. Use Majora (see `--help`) to extract the KEK from memory by
 #    supplying `snapshot.vmem` and `vmware:key/fqid/<VMWARE-NULL>/pykmip/1`
 #    as appropriate arguments. For example,
@@ -1143,7 +1142,7 @@ if __name__ == "__main__":
 #
 ####################
 #
-# Details
+# Background
 #
 ####################
 # In the context of Majora, the KEK represents one of two primary
@@ -1173,22 +1172,22 @@ if __name__ == "__main__":
 #
 ####################
 #
-# tldr;
+# Obtaining the DEK
 #
 ####################
 #
 ####################
 #
-# Details
+# Background
 #
 ####################
 # The DEK is the key responsible for performing encryption (or
-# decryption) of actual disk sectors (via AES-XTS)
+# decryption) of actual disk sectors (via AES-XTS).
 #
 #
 ########################################
 # 
-# A "Decrypted Clone"
+# The "Decrypted Clone"
 #
 ########################################
 # Note that a decrypted vmdk can be used to create a "decrypted clone"
@@ -1228,7 +1227,26 @@ if __name__ == "__main__":
 #
 ########################################
 # 
-# Implications
+# The Implications
 #
 ########################################
-# To be added...
+#
+####################
+#
+# tldr;
+#
+####################
+#
+# Infrastructure-as-a-service (IaaS) or hypervisor-assisted whole-disk encryption 
+# provides only the illusion of security in the modern computing era, guaranteeting 
+# neither confidentiality, integrity, nor accessibility, but necessarily reducing
+# portability and throughput.
+# 
+####################
+#
+# Details
+#
+####################
+#
+# For more detail, please read our academic works, when available.
+# 
