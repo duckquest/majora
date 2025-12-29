@@ -61,7 +61,7 @@ def validate_filepath_is_writable(filepath: str):
     # exceptions and instead raising argparse exceptions, if needed
     try:
         # Open the file to test the path
-        with open(filepath, "w+") as f:
+        with open(filepath, "r+") as f:
             # On success, no action is needed
             pass
 

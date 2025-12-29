@@ -121,10 +121,20 @@ def validate_filepath_is_writable(filepath: str):
     # Try and open the path as a writable file, excepting any
     # exceptions and instead raising argparse exceptions, if needed
     try:
-        # Open the file to test the path
-        with open(filepath, "w+") as f:
-            # On success, no action is needed
-            pass
+        # If the file exists, do not truncate it during validation
+        if os.path.exists(filepath):
+            # Open the file to test the path
+            with open(filepath, "r+") as f:
+                # On success, no action is needed
+                pass
+
+        # Otherwise, if the file does not exist, try and create it
+        else:
+            # Try to create and the file to test the path
+            with open(filepath, "w+") as f:
+                # On success, no action is needed
+                pass
+
             
     # On failure to open the filepath as writable, we must raise
     # a detailed-enough exception
@@ -183,7 +193,7 @@ def validate_plausible_kek(kek: str):
 def handle_argparse():
     # Set up parser
     parser = argparse.ArgumentParser(
-        description="Majora: <to be added>")
+        description="Majora: ESXI + VCSA + Encrypted VMDK decryptor/encryptor/key-extractor")
         
     # Create necessary argument groups
     required_args = parser.add_argument_group(
@@ -196,12 +206,17 @@ def handle_argparse():
     # action was requested)
     command_args.add_argument("--decrypt",
         help="When provided, Majora will attempt to decrypt the supplied "
-             "disk file (mutually exclusive with `--encrypt`).",
+             "disk file (mutually exclusive with `--encrypt` and `--dry_run`).",
         action="store_true",
         default=False)
     command_args.add_argument("--encrypt",
         help="When provided, Majora will attempt to encrypt the supplied "
-             "disk file (mutually exclusive with `--decrypt`).",
+             "disk file (mutually exclusive with `--decrypt` and `--dry_run`).",
+        action="store_true",
+        default=False)
+    command_args.add_argument("--dry_run",
+        help="When provided, Majora will attempt to extract and print relevant keys, but "
+             "will perform neither encryption nor decryption of the supplied disk file. ",
         action="store_true",
         default=False)
     
@@ -1031,7 +1046,8 @@ def run_majora(args: argparse.Namespace):
                 args,
                 dek)
         
-        # Unknown state (should never occur, practically)
+        # Do nothing (for example, such as when `--dry_run`
+        # is supplied)
         else:
             print_verbose(args,
                 "Neither encrypt nor decrypt were specified. "
