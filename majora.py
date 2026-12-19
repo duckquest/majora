@@ -157,7 +157,7 @@ def validate_plausible_key_id_string(key_id: str):
     # With this in mind, even if we think the key ID string is invalid,
     # we will simply output a warning and validate it anyway
     if "vmware:key/fqid/" not in key_id:
-        print("Warning: '{}' does not appear to represent a "
+        print_verbose(args, "Warning: '{}' does not appear to represent a "
               "Majora-compatible key ID string, as it is missing the "
               "'vmware:key/fqid/' identifier. Proceeding anyway...".format(
               key_id))
@@ -276,7 +276,12 @@ def handle_argparse():
              "user-supplied disk file.",
         type=validate_plausible_key_id_string,
         required="--physmem_dump_path" in sys.argv)
-        
+
+    optional_args.add_argument("--max_bytes", "-m",
+        help="Stop decryption (or encryption) after a certain amount of bytes",
+        type=int,
+        default=-1)
+
     optional_args.add_argument("--verbose", "-v",
         help="Enable verbose message output",
         action="store_true",
@@ -317,7 +322,7 @@ def find_in_large_file(filename: str, bytestring: bytes, start: int = 0):
     # Open the (presumably large) file and perform a "sliding window" search
     with open(filename, 'rb') as f:
         filesize = os.path.getsize(filename)
-        print("Searching file '{}' of size '{}' for byte string '{}'".format(
+        print_verbose(args, "Searching file '{}' of size '{}' for byte string '{}'".format(
             filename, filesize, bytestring))
 
         # Allow searches from an offset
@@ -432,7 +437,7 @@ def extract_kek(args: argparse.Namespace):
                 KEK_SIZE_BYTES,
                 key_id_index + KEY_ID_KEK_OFFSET)
         
-    print("Obtained a KEK of '{}' ('{}' bytes)".format(
+    print_verbose(args, "Obtained a KEK of '{}' ('{}' bytes)".format(
         binascii.hexlify(kek).decode(),
         KEK_SIZE_BYTES))
         
@@ -475,7 +480,7 @@ def do_aes_cbc_encrypt(args, key: bytes, iv: bytes, plaintext: bytes):
     print_verbose(args, "Performing AES CBC encryption on plaintext "
         "of length '{}' with key '{}' of length '{}' and IV '{}' of "
         "length '{}'...".format(
-            plaintext,
+            len(plaintext),
             key, len(key),
             iv, len(iv)))
     
@@ -492,7 +497,7 @@ def do_aes_cbc_decrypt(args, key: bytes, iv: bytes, ciphertext: bytes):
     print_verbose(args, "Performing AES CBC decryption on ciphertext "
         "of length '{}' with key '{}' of length '{}' and IV '{}' of "
         "length '{}'...".format(
-            ciphertext,
+            len(ciphertext),
             key, len(key),
             iv, len(iv)))
     
@@ -530,8 +535,10 @@ def xts_encrypt_file(
     args,
     key: bytes,
     input_path: str,
-    output_path: str):    
-    print("Encrypting '{}' into '{}'".format(input_path, output_path))
+    output_path: str,
+    max_bytes: int = -1):    
+    encrypted_len = 0
+    print_verbose(args, "Encrypting '{}' into '{}'".format(input_path, output_path))
     
     # Start at the first sector
     sector_number = 0
@@ -546,9 +553,16 @@ def xts_encrypt_file(
                 plaintext = infile.read(XTS_SECTOR_SIZE_BYTES)
                 
                 # Terminate early when done
-                if 0 >= len(plaintext):
-                    print("Done encrypting '{}' into '{}'".format(input_path, output_path))
+                plaintext_len = len(plaintext)
+                if 0 >= plaintext_len:
+                    print_verbose(args, "Done encrypting '{}' into '{}'".format(input_path, output_path))
                     break 
+
+                # Terminate early if a specific amount of bytes were requested and were
+                # processed
+                if max_bytes <= encrypted_len:
+                    print_verbose(args, "Encrypted '{}' bytes (max '{}'). Stopping as requested...".format(encrypted_len, max_bytes))
+                    break
                     
                 # Translate the tweak into a byte string so it can be
                 # used in our helper function
@@ -562,6 +576,9 @@ def xts_encrypt_file(
                 
                 # Read the next sector
                 sector_number += 1
+
+                # Track total plaintext length processed
+                encrypted_len += plaintext_len
     
 
 # Use XTS decryption to decrypt one file into another
@@ -569,8 +586,10 @@ def xts_decrypt_file(
     args,
     key: bytes,
     input_path: str,
-    output_path: str):    
-    print("Decrypting '{}' into '{}'".format(input_path, output_path))
+    output_path: str,
+    max_bytes: int = -1):    
+    decrypted_len = 0
+    print_verbose(args, "Decrypting '{}' into '{}'".format(input_path, output_path))
     
     # Start at the first sector
     sector_number = 0
@@ -585,9 +604,16 @@ def xts_decrypt_file(
                 ciphertext = infile.read(XTS_SECTOR_SIZE_BYTES)
                 
                 # Terminate early when done
-                if 0 >= len(ciphertext):
-                    print("Done decrypting '{}' into '{}'".format(input_path, output_path))
+                ciphertext_len = len(ciphertext)
+                if 0 >= ciphertext_len:
+                    print_verbose(args, "Done decrypting '{}' into '{}'".format(input_path, output_path))
                     break 
+
+                # Terminate early if a specific amount of bytes were requested and were
+                # processed
+                if max_bytes <= decrypted_len:
+                    print_verbose(args, "Decrypted '{}' bytes (max '{}'). Stopping as requested...".format(decrypted_len, max_bytes))
+                    break
                     
                 # Translate the tweak into a byte string so it can be
                 # used in our helper function
@@ -601,7 +627,10 @@ def xts_decrypt_file(
                 
                 # Read the next sector
                 sector_number += 1
-    
+
+                # Track total ciphertext length processed
+                decrypted_len += ciphertext_len
+
     
 # Extract the encrypted VMDK blob
 def extract_encrypted_vmdk_blob(args: argparse.Namespace):
@@ -613,6 +642,7 @@ def extract_encrypted_vmdk_blob(args: argparse.Namespace):
     quoted_keyline = ""
     unquoted_keyline = ""
     decoded_keyline = ""
+    print_verbose(args, "Searching for encrypted blob in vmdk file '{}'".format(args.vmdk_path))
     
     # Within the `.vmdk` file (not the `-flat.vmdk` file), one line
     # contains an encrypted (and encoded) blob. To obtain this blob,
@@ -624,7 +654,7 @@ def extract_encrypted_vmdk_blob(args: argparse.Namespace):
         for line in f:
             # Check for the `encryptionKeys=` header
             if VMDK_ENC_KEYS_HEADER in line:
-                print_verbose(args,
+                print_verbose(args, ""
                     "Found encoded, encrypted vmdk blob in '{}'".format(line))
                 
                 # Strip the header and grab the "quoted" keyline
@@ -681,6 +711,7 @@ def extract_encrypted_vmfd_key_blob(args: argparse.Namespace):
     quoted_keyblob = ""
     unquoted_keyblob = ""
     decoded_keyblob = ""
+    print_verbose(args, "Searching for encrypted blob in sidecar file '{}'".format(args.vmfd_path))
     
     # The twice encoded, encrypted key blob exists in the first section
     # of the vmfd file, so, extract it
@@ -822,7 +853,7 @@ def extract_sidecar_key_one(args: argparse.Namespace, kek: bytes):
     sidecar_key_one = parse_sidecar_one_keystring(args, decrypted_vmdk_blob)
     if 0 == len(sidecar_key_one):
         raise Exception("Failed to obtain sidecar key one. Cannot continue...")
-    print("Obtained sidecar key one of '{}' ('{}' bytes)".format(
+    print_verbose(args, "Obtained sidecar key one of '{}' ('{}' bytes)".format(
         sidecar_key_one.hex(),
         len(sidecar_key_one)))
     
@@ -864,7 +895,7 @@ def extract_sidecar_key_two(args: argparse.Namespace, sidecar_key_one: bytes):
     sidecar_key_two = parse_sidecar_two_keystring(args, decrypted_vmfd_blob)
     if 0 == len(sidecar_key_two):
         raise Exception("Failed to obtain sidecar key two. Cannot continue...")
-    print("Obtained sidecar key two of '{}' ('{}' bytes)".format(
+    print_verbose(args, "Obtained sidecar key two of '{}' ('{}' bytes)".format(
         sidecar_key_two.hex(),
         len(sidecar_key_two)))
     
@@ -880,6 +911,7 @@ def extract_dek_helper(args: argparse.Namespace, sidecar_key_two: bytes):
     # data blob of the VMFD file (which itself exists at an offset in the VMFD
     # file). Below, we temporarily decrypt the VMFD data blob into a python
     # tempfile, subsequently extracting the DEK from said file
+    print_verbose(args, "Searching for encrypted DEK in sidecar file '{}'".format(args.vmfd_path))
     with tempfile.TemporaryFile() as tf:
         with open(args.vmfd_path, "rb") as f:
             # Skip to the encrypted data blob
@@ -893,7 +925,7 @@ def extract_dek_helper(args: argparse.Namespace, sidecar_key_two: bytes):
             # Iteratively decrypt, read, and write to our tempfile
             # until we are finished decrypting the sidecar's
             # encrypted data blob
-            print_verbose(args,
+            print_verbose(args, ""
                 "Attempting to decrypt sidecar "
                 "file '{}' with XTS key '{}'...".format(args.vmfd_path, sidecar_key_two.hex()))
             while True:
@@ -901,7 +933,7 @@ def extract_dek_helper(args: argparse.Namespace, sidecar_key_two: bytes):
                 
                 # Terminate early when done
                 if 0 >= len(ciphertext):
-                    print_verbose(args,
+                    print_verbose(args, ""
                         "Done decrypting sidecar file '{}' "
                         "with XTS key '{}'...".format(args.vmfd_path, sidecar_key_two.hex()))
                     break 
@@ -935,7 +967,7 @@ def extract_dek_helper(args: argparse.Namespace, sidecar_key_two: bytes):
         # If we did find our identifier, extract the key from the known
         # offset
         else:
-            print_verbose(args, 
+            print_verbose(args, "" 
                 "Found expected XTS identifier ('{}') in '{}'".format(
                     SIDECAR_XTS_IDENTIFIER, xts_identifier))
                     
@@ -943,7 +975,7 @@ def extract_dek_helper(args: argparse.Namespace, sidecar_key_two: bytes):
             tf.seek(SIDECAR_XTS_KEY_OFFSET)
             dek = tf.read(SIDECAR_XTS_KEY_SIZE)
             
-            print("Obtained DEK of '{}' ('{}' bytes)".format(dek.hex(), len(dek)))
+            print_verbose(args, "Obtained DEK of '{}' ('{}' bytes)".format(dek.hex(), len(dek)))
     
     return dek
     
@@ -995,7 +1027,7 @@ def run_majora_encryption(args: argparse.Namespace, dek: bytes):
         outfile_path = args.outfile
         
     # Do the encryption
-    xts_encrypt_file(args, dek, args.disk_path, outfile_path)
+    xts_encrypt_file(args, dek, args.disk_path, outfile_path, args.max_bytes)
         
     return retval
     
@@ -1013,7 +1045,7 @@ def run_majora_decryption(args: argparse.Namespace, dek: bytes):
         outfile_path = args.outfile
         
     # Do the decryption
-    xts_decrypt_file(args, dek, args.disk_path, outfile_path)
+    xts_decrypt_file(args, dek, args.disk_path, outfile_path, args.max_bytes)
         
     return retval
     
@@ -1027,7 +1059,7 @@ def run_majora(args: argparse.Namespace):
     
     # If we did not obtain a valid DEK, we cannot continue
     if 0 == len(dek):
-        print("Failed to find valid DEK. Cannot continue...")
+        print_verbose(args, "Failed to find valid DEK. Cannot continue...")
         
     # Otherwise, based on arguments, perform either
     # decryption or encryption
