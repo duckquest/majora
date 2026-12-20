@@ -11,7 +11,9 @@ import os
 import pathlib
 import sys
 import tempfile
+import time 
 import urllib.parse as up
+
 
 
 ############################################################
@@ -25,6 +27,12 @@ from Crypto.Cipher import AES
 # Requires `pip install cryptography`
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+
+from typing import Callable
+
+# Requires `pip install psutil`
+import psutil 
 
 ############################################################
 #
@@ -282,6 +290,11 @@ def handle_argparse():
         type=int,
         default=-1)
 
+    optional_args.add_argument("--threads", "-t",
+        help="Number of worker threads (default `1`)",
+        type=int,
+        default=1)
+
     optional_args.add_argument("--verbose", "-v",
         help="Enable verbose message output",
         action="store_true",
@@ -528,15 +541,193 @@ def do_aes_xts_decrypt(args, key: bytes, tweak: bytes, ciphertext: bytes):
     plaintext = cryptor.update(ciphertext) + cryptor.finalize()
     
     return plaintext
-    
 
-# Use XTS encryption to encrypt one file into another
+
+def _get_ranges(total_bytes: int, sector_size: int, threads: int):
+    """Return (start_sector, byte_offset, byte_length) ranges."""
+    total_sectors = (total_bytes + sector_size - 1) // sector_size
+    workers = min(threads, total_sectors)
+    if workers == 0:
+        return []
+
+    sectors_per_worker = (total_sectors + workers - 1) // workers
+    ranges = []
+
+    for start_sector in range(0, total_sectors, sectors_per_worker):
+        end_sector = min(start_sector + sectors_per_worker, total_sectors)
+        offset = start_sector * sector_size
+        length = min(total_bytes - offset, (end_sector - start_sector) * sector_size)
+        ranges.append((start_sector, offset, length))
+
+    return ranges
+
+
+def _transform_range(
+    data: bytes,
+    start_sector: int,
+    key: bytes,
+    transform: Callable,
+    args,
+) -> bytes:
+    """Transform consecutive XTS data units, preserving their sector tweaks."""
+    sector_size = XTS_SECTOR_SIZE_BYTES
+
+    for offset in range(0, len(data), sector_size):
+        tweak = (start_sector + offset // sector_size).to_bytes(16, "little")
+        data[offset:offset + sector_size] = transform(args, key, tweak, data[offset:offset + sector_size])
+
+    return data
+
+
+import multiprocessing as mp
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import shared_memory
+
+# Set separately in each worker by the pool initializer.
+_worker_shm = None
+_worker_key = None
+_worker_transform = None
+_worker_args = None
+
+
+def _init_transform_worker(shm_name, key, transform, args):
+    global _worker_shm, _worker_key, _worker_transform, _worker_args
+    _worker_shm = shared_memory.SharedMemory(name=shm_name)
+    _worker_key = key
+    _worker_transform = transform
+    _worker_args = args
+
+
+def _transform_shared_range(start_sector, offset, length):
+    # bytearray gives _transform_range a writable, independent range.
+    data = bytearray(_worker_shm.buf[offset:offset + length])
+    result = _transform_range(
+        data, start_sector, _worker_key, _worker_transform, _worker_args
+    )
+    if len(result) != length:
+        raise IOError(f"Transform returned {len(result)} bytes; expected {length}")
+
+    _worker_shm.buf[offset:offset + length] = result
+
+def _transform_file(
+    args,
+    key: bytes,
+    input_path: str,
+    output_path: str,
+    transform: Callable,
+    operation: str,
+    max_bytes: int = -1,
+    threads: int = 1,
+    memory_budget_bytes: int | None = None,
+):
+    if threads < 1:
+        raise ValueError("threads must be at least 1")
+
+    sector_size = XTS_SECTOR_SIZE_BYTES
+    file_size = os.path.getsize(input_path)
+    total_bytes = file_size if max_bytes < 0 else min(file_size, max_bytes)
+
+    if total_bytes == 0:
+        open(output_path, "wb").close()
+        return
+
+    if total_bytes < 16:
+        raise ValueError("XTS data must contain at least 16 bytes")
+
+    ranges = _get_ranges(total_bytes, sector_size, threads)
+    workers = min(threads, len(ranges))
+    print_verbose(args, f"{operation}ing '{input_path}' into '{output_path}'")
+
+    # "fork" is available on POSIX and avoids re-importing the program.
+    # Use "spawn" where fork is unavailable; see note below.
+    methods = mp.get_all_start_methods()
+    context = mp.get_context("fork" if "fork" in methods else "spawn")
+
+    shm = shared_memory.SharedMemory(create=True, size=total_bytes)
+    try:
+        with open(input_path, "rb") as infile:
+            view = shm.buf[:total_bytes]
+            try:
+                remaining = total_bytes
+                position = 0
+                while remaining:
+                    count = infile.readinto(view[position:position + remaining])
+                    if not count:
+                        raise IOError("Could not read expected input bytes")
+                    position += count
+                    remaining -= count
+            finally:
+                view.release()
+
+        print_verbose(args, f"Using process pool with {workers} workers")
+        start = time.monotonic()
+
+        with ProcessPoolExecutor(
+            max_workers=workers,
+            mp_context=context,
+            initializer=_init_transform_worker,
+            initargs=(shm.name, key, transform, args),
+        ) as pool:
+            futures = [
+                pool.submit(_transform_shared_range, start_sector, offset, length)
+                for start_sector, offset, length in ranges
+            ]
+            # Calling result() propagates worker errors to the caller.
+            for future in futures:
+                future.result()
+
+        print(f"{time.monotonic() - start:.6f} seconds")
+
+        with open(output_path, "wb") as outfile:
+            outfile.write(shm.buf[:total_bytes])
+
+    finally:
+        shm.close()
+        shm.unlink()
+
+    print_verbose(args, f"Done {operation.lower()}ing '{input_path}' into '{output_path}'")
+
+
 def xts_encrypt_file(
     args,
     key: bytes,
     input_path: str,
     output_path: str,
-    max_bytes: int = -1):    
+    max_bytes: int = -1,
+    threads: int = 1,
+    memory_budget_bytes: int | None = None,
+):
+    _transform_file(
+        args, key, input_path, output_path,
+        do_aes_xts_encrypt, "Encrypt",
+        max_bytes, threads, memory_budget_bytes,
+    )
+
+
+def xts_decrypt_file(
+    args,
+    key: bytes,
+    input_path: str,
+    output_path: str,
+    max_bytes: int = -1,
+    threads: int = 1,
+    memory_budget_bytes: int | None = None,
+):
+    _transform_file(
+        args, key, input_path, output_path,
+        do_aes_xts_decrypt, "Decrypt",
+        max_bytes, threads, memory_budget_bytes,
+    )
+
+    
+# Use XTS encryption to encrypt one file into another
+def xts_encrypt_file_legacy(
+    args,
+    key: bytes,
+    input_path: str,
+    output_path: str,
+    max_bytes: int = -1,
+    threads: int = 1):    
     encrypted_len = 0
     print_verbose(args, "Encrypting '{}' into '{}'".format(input_path, output_path))
     
@@ -582,12 +773,13 @@ def xts_encrypt_file(
     
 
 # Use XTS decryption to decrypt one file into another
-def xts_decrypt_file(
+def xts_decrypt_file_legacy(
     args,
     key: bytes,
     input_path: str,
     output_path: str,
-    max_bytes: int = -1):    
+    max_bytes: int = -1,
+    threads: int = 1):
     decrypted_len = 0
     print_verbose(args, "Decrypting '{}' into '{}'".format(input_path, output_path))
     
@@ -1027,7 +1219,7 @@ def run_majora_encryption(args: argparse.Namespace, dek: bytes):
         outfile_path = args.outfile
         
     # Do the encryption
-    xts_encrypt_file(args, dek, args.disk_path, outfile_path, args.max_bytes)
+    xts_encrypt_file(args, dek, args.disk_path, outfile_path, args.max_bytes, args.threads)
         
     return retval
     
@@ -1045,7 +1237,7 @@ def run_majora_decryption(args: argparse.Namespace, dek: bytes):
         outfile_path = args.outfile
         
     # Do the decryption
-    xts_decrypt_file(args, dek, args.disk_path, outfile_path, args.max_bytes)
+    xts_decrypt_file(args, dek, args.disk_path, outfile_path, args.max_bytes, args.threads)
         
     return retval
     
