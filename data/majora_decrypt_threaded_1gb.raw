@@ -1,0 +1,53 @@
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 1073741824 bytes with 1 threads
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+37.789960 seconds
+37.540832 seconds
+35.820420 seconds
+35.112743 seconds
+35.423723 seconds
+35.791004 seconds
+36.003143 seconds
+35.493266 seconds
+36.130668 seconds
+38.858296 seconds
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 1073741824 bytes with 2 threads
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+18.796623 seconds
+18.312802 seconds
+18.409789 seconds
+18.637879 seconds
+18.499780 seconds
+18.136736 seconds
+18.213996 seconds
+18.032859 seconds
+18.785844 seconds
+18.325073 seconds
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 1073741824 bytes with 4 threads
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+9.596099 seconds
+9.466667 seconds
+9.222004 seconds
+9.560737 seconds
+9.721738 seconds
+9.615219 seconds
+9.345672 seconds
+9.442184 seconds
+10.170466 seconds
+9.400542 seconds
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 1073741824 bytes with 8 threads
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+7.979489 seconds
+8.107589 seconds
+8.060915 seconds
+8.040185 seconds
+7.860044 seconds
+8.003415 seconds
+8.160258 seconds
+8.077384 seconds
+8.199057 seconds
+8.030810 seconds
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>

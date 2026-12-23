@@ -1,0 +1,259 @@
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 1073741824 bytes (1 GiB)
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+real	0m43.616s
+user	0m37.969s
+sys	0m5.363s
+
+real	0m42.480s
+user	0m37.446s
+sys	0m4.910s
+
+real	0m43.580s
+user	0m37.798s
+sys	0m5.621s
+
+real	0m42.107s
+user	0m37.125s
+sys	0m4.683s
+
+real	0m43.124s
+user	0m37.536s
+sys	0m5.344s
+
+real	0m43.510s
+user	0m37.813s
+sys	0m5.428s
+
+real	0m42.776s
+user	0m37.707s
+sys	0m4.850s
+
+real	0m41.813s
+user	0m36.562s
+sys	0m4.961s
+
+real	0m42.611s
+user	0m36.811s
+sys	0m5.187s
+
+real	0m43.605s
+user	0m37.704s
+sys	0m5.537s
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 2147483648 bytes (2 GiB)
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+real	1m33.179s
+user	1m13.816s
+sys	0m14.125s
+
+real	1m27.511s
+user	1m13.617s
+sys	0m13.445s
+
+real	1m30.030s
+user	1m15.501s
+sys	0m13.848s
+
+real	1m25.453s
+user	1m12.511s
+sys	0m12.507s
+
+real	1m28.592s
+user	1m14.556s
+sys	0m13.596s
+
+real	1m28.621s
+user	1m15.349s
+sys	0m12.785s
+
+real	1m22.958s
+user	1m10.492s
+sys	0m12.082s
+
+real	1m24.731s
+user	1m10.969s
+sys	0m13.363s
+
+real	1m24.023s
+user	1m11.310s
+sys	0m12.352s
+
+real	1m26.270s
+user	1m13.138s
+sys	0m12.634s
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 4294967296 bytes (4 GiB)
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+real	3m8.147s
+user	2m22.464s
+sys	0m32.063s
+
+real	3m14.242s
+user	2m26.758s
+sys	0m32.699s
+
+real	3m8.500s
+user	2m23.813s
+sys	0m32.435s
+
+real	3m21.029s
+user	2m31.951s
+sys	0m33.016s
+
+real	3m13.042s
+user	2m27.398s
+sys	0m32.601s
+
+real	3m18.875s
+user	2m29.333s
+sys	0m32.267s
+
+real	3m14.724s
+user	2m31.422s
+sys	0m32.360s
+
+real	3m10.861s
+user	2m23.935s
+sys	0m32.052s
+
+real	3m10.073s
+user	2m30.308s
+sys	0m31.619s
+
+real	3m15.809s
+user	2m28.357s
+sys	0m31.976s
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 8589934592 bytes (8 GiB)
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+real	6m42.144s
+user	5m2.104s
+sys	1m9.229s
+
+real	6m38.948s
+user	4m59.653s
+sys	1m9.102s
+
+real	6m29.031s
+user	4m49.213s
+sys	1m8.487s
+
+real	6m38.401s
+user	4m55.754s
+sys	1m10.503s
+
+real	6m49.013s
+user	5m12.583s
+sys	1m8.626s
+
+real	6m33.602s
+user	4m51.914s
+sys	1m9.631s
+
+real	6m35.585s
+user	4m52.372s
+sys	1m10.908s
+
+real	6m34.231s
+user	4m52.617s
+sys	1m10.408s
+
+real	6m37.537s
+user	4m53.084s
+sys	1m9.481s
+
+real	6m22.040s
+user	4m45.877s
+sys	1m4.589s
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 17179869184 bytes (16 GiB)
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+real	13m5.600s
+user	9m35.008s
+sys	2m23.281s
+
+real	13m15.359s
+user	9m43.580s
+sys	2m15.215s
+
+real	13m36.320s
+user	9m57.546s
+sys	2m21.976s
+
+real	13m19.665s
+user	9m38.712s
+sys	2m21.105s
+
+real	13m57.653s
+user	10m1.916s
+sys	2m24.530s
+
+real	13m50.574s
+user	10m27.232s
+sys	2m22.934s
+
+real	13m24.253s
+user	9m46.328s
+sys	2m21.734s
+
+real	13m12.796s
+user	9m45.699s
+sys	2m15.902s
+
+real	13m24.839s
+user	9m40.568s
+sys	2m23.476s
+
+real	13m13.117s
+user	9m32.226s
+sys	2m22.159s
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Running 10 decrypt iterations for 34359738368 bytes (32 GiB)
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+real	26m11.834s
+user	19m9.220s
+sys	4m34.496s
+
+real	26m30.207s
+user	19m24.025s
+sys	4m51.014s
+
+real	27m23.762s
+user	20m26.368s
+sys	4m47.091s
+
+real	26m35.370s
+user	19m28.973s
+sys	4m44.982s
+
+real	27m8.460s
+user	20m1.715s
+sys	4m51.164s
+
+real	26m48.660s
+user	19m49.202s
+sys	4m47.122s
+
+real	26m12.375s
+user	19m2.639s
+sys	4m44.613s
+
+real	26m14.155s
+user	19m4.053s
+sys	4m47.602s
+
+real	26m48.029s
+user	19m36.303s
+sys	4m51.481s
+
+real	27m51.591s
+user	20m58.788s
+sys	4m40.969s
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
